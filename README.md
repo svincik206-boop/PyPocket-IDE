@@ -1,6 +1,6 @@
 # PyPocket IDE (Android • Kotlin + Jetpack Compose + Chaquopy)
 
-Повноцінна мобільний редактор `IDE` для **Python 3.12** на нативному Android (`com.pypocket.ide`).
+Повноцінний мобільний редактор `IDE` для **Python 3.12** на нативному Android (`com.pypocket.ide`).
 
 ## Основні можливості
 
