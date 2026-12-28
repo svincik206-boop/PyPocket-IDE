@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized Python-inspired interlocking brackets -->
+    <path
+        android:fillColor="#89B4FA"
+        android:pathData="M54,26c-11,0 -17,5 -17,12v7h17v3H32c-6,0 -10,5 -10,12s4,12 10,12h5v-7c0,-6 5,-11 11,-11h17c4,0 7,-3 7,-7v-9c0,-7 -7,-12 -18,-12zM45,32a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z" />
+    <path
+        android:fillColor="#F9E2AF"
+        android:pathData="M54,82c11,0 17,-5 17,-12v-7H54v-3h22c6,0 10,-5 10,-12s-4,-12 -10,-12h-5v7c0,6 -5,11 -11,11H43c-4,0 -7,3 -7,7v9c0,7 7,12 18,12zM63,76a3,3 0,1 1,0 -6a3,3 0,1 1,0 6z" />
+</vector>
