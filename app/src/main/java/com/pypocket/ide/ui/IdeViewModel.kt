@@ -21,7 +21,9 @@ import com.pypocket.ide.editor.SearchMatch
 import com.pypocket.ide.editor.TracebackParser
 import com.pypocket.ide.python.PythonEngine
 import com.pypocket.ide.python.PythonPackageInfo
+import com.pypocket.ide.python.PythonVersionManager
 import com.pypocket.ide.python.RuntimeInfo
+import com.pypocket.ide.python.VersionInstallOutcome
 import com.pypocket.ide.ui.theme.IdeThemeId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -61,7 +63,7 @@ data class IdeUiState(
     val errorLineInActiveFile: Int? = null,
     // REPL
     val replOutput: List<ConsoleEntry> = listOf(
-        ConsoleEntry("Інтерактивний Python 3.12 REPL. Введіть команду нижче.\n", ConsoleEntryKind.SYSTEM)
+        ConsoleEntry("Інтерактивний Python REPL. Введіть команду нижче.\n", ConsoleEntryKind.SYSTEM)
     ),
     val replNeedMore: Boolean = false,
     val replHistory: List<String> = emptyList(),
@@ -71,6 +73,12 @@ data class IdeUiState(
     val packageSearchQuery: String = "",
     val packageLogs: List<String> = emptyList(),
     val isPackageBusy: Boolean = false,
+    // Python version installer
+    val isInstallingVersion: Boolean = false,
+    val installingVersion: String? = null,
+    val versionInstallProgress: Float = 0f,
+    val versionInstallMessage: String = "",
+    val versionFallbackActionsUrl: String? = null,
     // Runtime info & settings
     val runtimeInfo: RuntimeInfo? = null,
     val settings: IdeSettings = IdeSettings(),
@@ -84,7 +92,8 @@ data class IdeUiState(
 class IdeViewModel(
     private val fileRepo: FileRepository,
     private val settingsRepo: SettingsRepository,
-    private val pythonEngine: PythonEngine
+    private val pythonEngine: PythonEngine,
+    private val versionManager: PythonVersionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(IdeUiState(settings = settingsRepo.settings.value))
@@ -812,6 +821,107 @@ class IdeViewModel(
     fun setShowLineNumbers(enabled: Boolean) = settingsRepo.update { it.copy(showLineNumbers = enabled) }
     fun setShowSymbolBar(enabled: Boolean) = settingsRepo.update { it.copy(showSymbolBar = enabled) }
     fun setAutoSave(enabled: Boolean) = settingsRepo.update { it.copy(autoSave = enabled) }
+    fun setReleaseRepo(repo: String) = settingsRepo.update { it.copy(releaseRepo = repo.trim()) }
+
+    fun installPythonVersionFromRepo(version: String) {
+        if (_uiState.value.isInstallingVersion) return
+        val repo = _uiState.value.settings.releaseRepo
+        _uiState.update {
+            it.copy(
+                isInstallingVersion = true,
+                installingVersion = version,
+                versionInstallProgress = 0f,
+                versionInstallMessage = "Пошук Python $version у $repo...",
+                versionFallbackActionsUrl = null
+            )
+        }
+        viewModelScope.launch {
+            val outcome = versionManager.downloadAndInstallFromRepo(repo, version) { progress, msg ->
+                _uiState.update { it.copy(versionInstallProgress = progress, versionInstallMessage = msg) }
+            }
+            handleVersionOutcome(outcome)
+        }
+    }
+
+    fun installPythonVersionFromUrl(url: String, versionLabel: String = "custom") {
+        if (_uiState.value.isInstallingVersion) return
+        _uiState.update {
+            it.copy(
+                isInstallingVersion = true,
+                installingVersion = versionLabel,
+                versionInstallProgress = 0f,
+                versionInstallMessage = "Завантаження APK...",
+                versionFallbackActionsUrl = null
+            )
+        }
+        viewModelScope.launch {
+            val outcome = versionManager.downloadAndInstallFromUrl(url, versionLabel) { progress, msg ->
+                _uiState.update { it.copy(versionInstallProgress = progress, versionInstallMessage = msg) }
+            }
+            handleVersionOutcome(outcome)
+        }
+    }
+
+    fun installPythonVersionFromLocalUri(uri: Uri) {
+        if (_uiState.value.isInstallingVersion) return
+        _uiState.update {
+            it.copy(
+                isInstallingVersion = true,
+                installingVersion = "local",
+                versionInstallProgress = 0.5f,
+                versionInstallMessage = "Перевірка локального APK...",
+                versionFallbackActionsUrl = null
+            )
+        }
+        viewModelScope.launch {
+            val outcome = versionManager.installFromLocalUri(uri)
+            handleVersionOutcome(outcome)
+        }
+    }
+
+    private fun handleVersionOutcome(outcome: VersionInstallOutcome) {
+        when (outcome) {
+            is VersionInstallOutcome.InstallerLaunched -> {
+                _uiState.update {
+                    it.copy(
+                        isInstallingVersion = false,
+                        installingVersion = null,
+                        versionInstallProgress = 1f,
+                        versionInstallMessage = "Інсталятор Android відкрито. Підтвердьте оновлення — ваші проєкти збережуться."
+                    )
+                }
+            }
+            is VersionInstallOutcome.NeedsInstallPermission -> {
+                _uiState.update {
+                    it.copy(
+                        isInstallingVersion = false,
+                        installingVersion = null,
+                        versionInstallMessage = "Надайте дозвіл на встановлення невідомих додатків і повторіть спробу."
+                    )
+                }
+            }
+            is VersionInstallOutcome.NotFoundInReleases -> {
+                _uiState.update {
+                    it.copy(
+                        isInstallingVersion = false,
+                        installingVersion = null,
+                        versionInstallMessage = outcome.message,
+                        versionFallbackActionsUrl = outcome.actionsUrl
+                    )
+                }
+            }
+            is VersionInstallOutcome.Error -> {
+                _uiState.update {
+                    it.copy(
+                        isInstallingVersion = false,
+                        installingVersion = null,
+                        versionInstallMessage = outcome.message
+                    )
+                }
+                showStatus(outcome.message)
+            }
+        }
+    }
 
     private fun appendEntry(
         entries: List<ConsoleEntry>,
@@ -830,11 +940,12 @@ class IdeViewModel(
     class Factory(
         private val fileRepo: FileRepository,
         private val settingsRepo: SettingsRepository,
-        private val pythonEngine: PythonEngine
+        private val pythonEngine: PythonEngine,
+        private val versionManager: PythonVersionManager
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return IdeViewModel(fileRepo, settingsRepo, pythonEngine) as T
+            return IdeViewModel(fileRepo, settingsRepo, pythonEngine, versionManager) as T
         }
     }
 }

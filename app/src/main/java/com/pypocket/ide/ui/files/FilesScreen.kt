@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -163,7 +164,7 @@ fun FilesScreen(
                     dialogInput = ""
                     dialogMode = FileDialogMode.NEW_FILE
                 }) {
-                    Icon(Icons.Default.NoteAdd, "Новий файл", tint = palette.accent)
+                    Icon(Icons.AutoMirrored.Filled.NoteAdd, "Новий файл", tint = palette.accent)
                 }
                 IconButton(onClick = {
                     dialogInput = ""

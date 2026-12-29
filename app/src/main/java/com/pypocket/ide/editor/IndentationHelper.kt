@@ -45,6 +45,50 @@ object IndentationHelper {
         return EditResult(newText, newCursor)
     }
 
+    /**
+     * When the user presses Backspace inside a line's leading space indentation,
+     * delete back to the previous tab stop in one tap instead of a single space.
+     * Returns null when normal single-character deletion should proceed.
+     */
+    fun smartBackspace(
+        oldText: String,
+        oldCursor: Int,
+        newText: String,
+        newCursor: Int,
+        tabSize: Int = 4
+    ): EditResult? {
+        if (tabSize <= 1) return null
+        // Must be a single-character Backspace (not selection delete or forward delete)
+        if (newText.length != oldText.length - 1) return null
+        if (oldCursor != newCursor + 1) return null
+        val deletedIdx = newCursor
+        if (deletedIdx < 0 || deletedIdx >= oldText.length) return null
+        if (oldText[deletedIdx] != ' ') return null
+
+        val lineStart = oldText.lastIndexOf('\n', (deletedIdx - 1).coerceAtLeast(0))
+            .let { if (deletedIdx == 0 || it < 0) 0 else it + 1 }
+
+        // Only trigger inside leading indentation (all chars from lineStart to oldCursor are spaces)
+        for (i in lineStart until oldCursor) {
+            if (oldText[i] != ' ') return null
+        }
+
+        val leadingSpacesBeforeCursor = oldCursor - lineStart
+        if (leadingSpacesBeforeCursor <= 1) return null
+
+        val totalToRemove = if (leadingSpacesBeforeCursor % tabSize == 0) {
+            tabSize
+        } else {
+            leadingSpacesBeforeCursor % tabSize
+        }.coerceAtMost(leadingSpacesBeforeCursor)
+
+        if (totalToRemove <= 1) return null
+
+        val removeStart = oldCursor - totalToRemove
+        val updated = oldText.removeRange(removeStart, oldCursor)
+        return EditResult(updated, removeStart)
+    }
+
     fun toggleLineComment(text: String, cursor: Int): EditResult {
         val safeCursor = cursor.coerceIn(0, text.length)
         val lineStart = text.lastIndexOf('\n', (safeCursor - 1).coerceAtLeast(0))

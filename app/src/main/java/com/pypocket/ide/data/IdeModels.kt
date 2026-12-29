@@ -57,5 +57,6 @@ data class IdeSettings(
     val wordWrap: Boolean = false,
     val showLineNumbers: Boolean = true,
     val showSymbolBar: Boolean = true,
-    val autoSave: Boolean = true
+    val autoSave: Boolean = true,
+    val releaseRepo: String = "svincik206-boop/PyPocket-IDE"
 )
