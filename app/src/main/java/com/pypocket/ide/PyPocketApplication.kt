@@ -6,6 +6,7 @@ import com.chaquo.python.android.AndroidPlatform
 import com.pypocket.ide.data.FileRepository
 import com.pypocket.ide.data.SettingsRepository
 import com.pypocket.ide.python.PythonEngine
+import com.pypocket.ide.python.PythonVersionManager
 
 class PyPocketApplication : Application() {
 
@@ -18,6 +19,9 @@ class PyPocketApplication : Application() {
     lateinit var pythonEngine: PythonEngine
         private set
 
+    lateinit var pythonVersionManager: PythonVersionManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         if (!Python.isStarted()) {
@@ -26,5 +30,6 @@ class PyPocketApplication : Application() {
         settingsRepository = SettingsRepository(this)
         fileRepository = FileRepository(this)
         pythonEngine = PythonEngine(this)
+        pythonVersionManager = PythonVersionManager(this)
     }
 }

@@ -3,13 +3,57 @@ name: Build Android APK
 on:
   push:
     branches: [ "main" ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ "main" ]
   workflow_dispatch:
+    inputs:
+      python_version:
+        description: "Python runtime version to build (Chaquopy flavor)"
+        required: true
+        default: "3.12"
+        type: choice
+        options:
+          - "3.10"
+          - "3.11"
+          - "3.12"
+          - "3.13"
+          - "3.14"
+          - "3.15"
+          - "all"
+
+permissions:
+  contents: write
 
 jobs:
-  build:
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            CHOICE="${{ inputs.python_version }}"
+            if [[ "$CHOICE" == "all" ]]; then
+              echo 'matrix=["3.10","3.11","3.12","3.13","3.14"]' >> "$GITHUB_OUTPUT"
+            else
+              echo "matrix=[\"$CHOICE\"]" >> "$GITHUB_OUTPUT"
+            fi
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo 'matrix=["3.10","3.11","3.12","3.13","3.14"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix=["3.12"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python_version: ${{ fromJson(needs.prepare.outputs.matrix) }}
 
     steps:
       - name: Checkout repository
@@ -21,10 +65,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Python 3.12 (required by Chaquopy)
+      - name: Set up Python ${{ matrix.python_version }} (required by Chaquopy)
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "${{ matrix.python_version }}"
+          allow-prereleases: true
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -36,12 +81,44 @@ jobs:
         with:
           gradle-version: "8.8"
 
-      - name: Run unit tests & build Debug APK
-        run: gradle testDebugUnitTest assembleDebug --no-daemon
+      - name: Compute flavor name
+        id: flavor
+        shell: bash
+        run: |
+          VER="${{ matrix.python_version }}"
+          DIGITS="${VER/./}"
+          echo "lower=py${DIGITS}" >> "$GITHUB_OUTPUT"
+          echo "upper=Py${DIGITS}" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests & build Debug APK (Python ${{ matrix.python_version }})
+        run: gradle test${{ steps.flavor.outputs.upper }}DebugUnitTest assemble${{ steps.flavor.outputs.upper }}Debug --no-daemon
+
+      - name: Rename APK for clarity
+        run: |
+          mkdir -p dist
+          cp "app/build/outputs/apk/${{ steps.flavor.outputs.lower }}/debug/app-${{ steps.flavor.outputs.lower }}-debug.apk" \
+             "dist/PyPocketIDE-py${{ matrix.python_version }}.apk"
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PyPocket-IDE-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: PyPocket-IDE-py${{ matrix.python_version }}-debug-apk
+          path: dist/PyPocketIDE-py${{ matrix.python_version }}.apk
           retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all built APK artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Publish GitHub Release with Python flavor APKs
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release_assets/*.apk

@@ -1,6 +1,7 @@
 package com.pypocket.ide.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -70,6 +71,10 @@ fun PyPocketApp(viewModel: IdeViewModel) {
     val exportZipLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri -> if (uri != null) viewModel.exportProjectZipToUri(uri) }
+
+    val installApkLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) viewModel.installPythonVersionFromLocalUri(uri) }
 
     PyPocketTheme(themeId = state.settings.themeId) {
         val palette = LocalIdePalette.current
@@ -216,7 +221,18 @@ fun PyPocketApp(viewModel: IdeViewModel) {
                         onWordWrapChange = viewModel::setWordWrap,
                         onLineNumbersChange = viewModel::setShowLineNumbers,
                         onSymbolBarChange = viewModel::setShowSymbolBar,
-                        onAutoSaveChange = viewModel::setAutoSave
+                        onAutoSaveChange = viewModel::setAutoSave,
+                        onReleaseRepoChange = viewModel::setReleaseRepo,
+                        onInstallVersionFromRepo = viewModel::installPythonVersionFromRepo,
+                        onInstallVersionFromUrl = { url -> viewModel.installPythonVersionFromUrl(url) },
+                        onInstallVersionFromLocalApk = {
+                            installApkLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+                        },
+                        onOpenUrl = { url ->
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }
+                        }
                     )
                 }
             }

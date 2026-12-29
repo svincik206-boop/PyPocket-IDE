@@ -13,14 +13,50 @@ android {
         applicationId = "com.pypocket.ide"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            // Python 3.12+ in Chaquopy supports 64-bit ABIs
             abiFilters += listOf("arm64-v8a", "x86_64")
+        }
+
+        buildConfigField("String", "GITHUB_REPO", "\"svincik206-boop/PyPocket-IDE\"")
+    }
+
+    flavorDimensions += "pyVersion"
+    productFlavors {
+        create("py310") {
+            dimension = "pyVersion"
+            versionNameSuffix = "-py3.10"
+            buildConfigField("String", "PYTHON_FLAVOR_VERSION", "\"3.10\"")
+        }
+        create("py311") {
+            dimension = "pyVersion"
+            versionNameSuffix = "-py3.11"
+            buildConfigField("String", "PYTHON_FLAVOR_VERSION", "\"3.11\"")
+        }
+        create("py312") {
+            dimension = "pyVersion"
+            isDefault = true
+            versionNameSuffix = "-py3.12"
+            buildConfigField("String", "PYTHON_FLAVOR_VERSION", "\"3.12\"")
+        }
+        create("py313") {
+            dimension = "pyVersion"
+            versionNameSuffix = "-py3.13"
+            buildConfigField("String", "PYTHON_FLAVOR_VERSION", "\"3.13\"")
+        }
+        create("py314") {
+            dimension = "pyVersion"
+            versionNameSuffix = "-py3.14"
+            buildConfigField("String", "PYTHON_FLAVOR_VERSION", "\"3.14\"")
+        }
+        create("py315") {
+            dimension = "pyVersion"
+            versionNameSuffix = "-py3.15"
+            buildConfigField("String", "PYTHON_FLAVOR_VERSION", "\"3.15\"")
         }
     }
 
@@ -61,16 +97,23 @@ android {
 
 chaquopy {
     defaultConfig {
-        version = "3.12"
         // Keep raw .py sources visible for accurate IDE tracebacks
         pyc {
             src = false
         }
         pip {
-            // Built-in pure-Python packages can be added here if desired:
+            // Built-in packages can be added here if desired:
             // install("requests")
             // install("numpy")
         }
+    }
+    productFlavors {
+        getByName("py310") { version = "3.10" }
+        getByName("py311") { version = "3.11" }
+        getByName("py312") { version = "3.12" }
+        getByName("py313") { version = "3.13" }
+        getByName("py314") { version = "3.14" }
+        getByName("py315") { version = "3.15" }
     }
 }
 

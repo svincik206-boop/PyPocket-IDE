@@ -24,7 +24,9 @@ class SettingsRepository(context: Context) {
             wordWrap = prefs.getBoolean("word_wrap", false),
             showLineNumbers = prefs.getBoolean("show_line_numbers", true),
             showSymbolBar = prefs.getBoolean("show_symbol_bar", true),
-            autoSave = prefs.getBoolean("auto_save", true)
+            autoSave = prefs.getBoolean("auto_save", true),
+            releaseRepo = prefs.getString("release_repo", "svincik206-boop/PyPocket-IDE")
+                ?.takeIf { it.isNotBlank() } ?: "svincik206-boop/PyPocket-IDE"
         )
     }
 
@@ -39,6 +41,7 @@ class SettingsRepository(context: Context) {
             .putBoolean("show_line_numbers", next.showLineNumbers)
             .putBoolean("show_symbol_bar", next.showSymbolBar)
             .putBoolean("auto_save", next.autoSave)
+            .putString("release_repo", next.releaseRepo.trim())
             .apply()
     }
 }

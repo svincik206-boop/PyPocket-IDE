@@ -9,6 +9,9 @@ import com.pypocket.ide.editor.SuggestionKind
 import com.pypocket.ide.editor.TokenType
 import com.pypocket.ide.editor.TracebackParser
 import com.pypocket.ide.editor.UndoRedoManager
+import com.pypocket.ide.python.PythonVersionCatalog
+import com.pypocket.ide.ui.theme.IdeThemeId
+import com.pypocket.ide.ui.theme.paletteFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -182,5 +185,96 @@ class IdeCoreUnitTest {
             srcDir.deleteRecursively()
             dstDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun smartBackspaceDeletesFullIndentLevel() {
+        // 4 spaces -> 0 spaces in one Backspace
+        val r1 = IndentationHelper.smartBackspace(
+            oldText = "def f():\n    ",
+            oldCursor = 13,
+            newText = "def f():\n   ",
+            newCursor = 12,
+            tabSize = 4
+        )
+        assertNotNull(r1)
+        assertEquals("def f():\n", r1!!.text)
+        assertEquals(9, r1.cursor)
+
+        // 8 spaces -> 4 spaces
+        val r2 = IndentationHelper.smartBackspace(
+            oldText = "        x = 1",
+            oldCursor = 8,
+            newText = "       x = 1",
+            newCursor = 7,
+            tabSize = 4
+        )
+        assertNotNull(r2)
+        assertEquals("    x = 1", r2!!.text)
+        assertEquals(4, r2.cursor)
+
+        // 6 spaces -> snaps back to 4 spaces (previous tab stop)
+        val r3 = IndentationHelper.smartBackspace(
+            oldText = "      ",
+            oldCursor = 6,
+            newText = "     ",
+            newCursor = 5,
+            tabSize = 4
+        )
+        assertNotNull(r3)
+        assertEquals("    ", r3!!.text)
+        assertEquals(4, r3.cursor)
+
+        // 2-space tab size
+        val r4 = IndentationHelper.smartBackspace(
+            oldText = "  print()",
+            oldCursor = 2,
+            newText = " print()",
+            newCursor = 1,
+            tabSize = 2
+        )
+        assertNotNull(r4)
+        assertEquals("print()", r4!!.text)
+        assertEquals(0, r4.cursor)
+
+        // Non-leading space must NOT trigger smart backspace
+        val normal = IndentationHelper.smartBackspace(
+            oldText = "a b",
+            oldCursor = 2,
+            newText = "ab",
+            newCursor = 1,
+            tabSize = 4
+        )
+        assertNull(normal)
+
+        // Forward delete (cursor unchanged) must NOT trigger smart backspace
+        val fwd = IndentationHelper.smartBackspace(
+            oldText = "    x",
+            oldCursor = 0,
+            newText = "   x",
+            newCursor = 0,
+            tabSize = 4
+        )
+        assertNull(fwd)
+    }
+
+    @Test
+    fun themesCatalogContainsSixteenValidPalettes() {
+        val all = IdeThemeId.entries
+        assertEquals(16, all.size)
+        assertEquals(12, all.count { it.isDark })
+        assertEquals(4, all.count { !it.isDark })
+        all.forEach { id ->
+            val p = paletteFor(id)
+            assertEquals(id, p.id)
+            assertEquals(id.isDark, p.isDark)
+        }
+    }
+
+    @Test
+    fun pythonVersionCatalogCoversChaquopyFlavors() {
+        val versions = PythonVersionCatalog.ALL.map { it.version }
+        assertEquals(listOf("3.10", "3.11", "3.12", "3.13", "3.14", "3.15"), versions)
+        assertEquals("PyPocketIDE-py3.13.apk", PythonVersionCatalog.expectedApkAssetName("3.13"))
     }
 }

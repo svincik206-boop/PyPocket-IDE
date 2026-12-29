@@ -500,10 +500,26 @@ fun EditorScreen(
                         value = textFieldValue,
                         onValueChange = { incoming ->
                             val oldText = textFieldValue.text
+                            val oldCursor = textFieldValue.selection.start
                             val newText = incoming.text
                             val cursor = incoming.selection.start
+                            val isCollapsed = textFieldValue.selection.collapsed && incoming.selection.collapsed
+
+                            val smartBack = if (isCollapsed) {
+                                IndentationHelper.smartBackspace(
+                                    oldText = oldText,
+                                    oldCursor = oldCursor,
+                                    newText = newText,
+                                    newCursor = cursor,
+                                    tabSize = state.settings.tabSize
+                                )
+                            } else null
+
                             // Auto-indent when user presses Enter
-                            if (newText.length == oldText.length + 1 &&
+                            if (smartBack != null) {
+                                textFieldValue = TextFieldValue(smartBack.text, TextRange(smartBack.cursor))
+                                onTextChanged(smartBack.text, smartBack.cursor)
+                            } else if (newText.length == oldText.length + 1 &&
                                 cursor > 0 &&
                                 newText[cursor - 1] == '\n'
                             ) {
