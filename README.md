@@ -80,3 +80,8 @@ gradle assemblePy314Debug
 >     install("requests")
 > }
 > ```
+
+## Подяки
+
+Проєкт створено за допомогою **Gemini** (Google Antigravity).
+
