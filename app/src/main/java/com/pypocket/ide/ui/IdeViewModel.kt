@@ -934,14 +934,18 @@ class IdeViewModel(
         kind: ConsoleEntryKind
     ): List<ConsoleEntry> {
         val combined = pendingAnsiTail + chunk
-        val (clean, tail) = AnsiParser.splitIncompleteTail(combined)
-        pendingAnsiTail = tail
-        if (clean.isEmpty()) return entries
-        val last = entries.lastOrNull()
+        val parsed = AnsiParser.parse(combined)
+        pendingAnsiTail = parsed.incompleteTail
+        val cleanEnd = combined.length - parsed.incompleteTail.length
+        val clearEnd = parsed.screenClearEnd
+        val base = if (clearEnd >= 0) emptyList() else entries
+        val clean = if (clearEnd >= 0) combined.substring(clearEnd, cleanEnd) else combined.substring(0, cleanEnd)
+        if (clean.isEmpty()) return base
+        val last = base.lastOrNull()
         val updated = if (last != null && last.kind == kind && last.text.length < 4000) {
-            entries.dropLast(1) + last.copy(text = last.text + clean)
+            base.dropLast(1) + last.copy(text = last.text + clean)
         } else {
-            entries + ConsoleEntry(clean, kind)
+            base + ConsoleEntry(clean, kind)
         }
         return if (updated.size > 500) updated.takeLast(500) else updated
     }
