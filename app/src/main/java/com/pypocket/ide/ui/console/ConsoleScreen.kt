@@ -491,10 +491,10 @@ private inline fun androidx.compose.ui.text.AnnotatedString.Builder.withAnsiStyl
         block()
         return
     }
-    var fg = when {
+    var fg: Color = when {
         style.foreground == null -> baseColor
         style.foreground == Color.Black && palette.isDark -> palette.textPrimary
-        else -> style.foreground
+        else -> style.foreground ?: baseColor
     }
     var bg = style.background
     if (style.inverse) {
