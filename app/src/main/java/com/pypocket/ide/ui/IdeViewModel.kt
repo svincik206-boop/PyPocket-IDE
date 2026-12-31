@@ -13,6 +13,7 @@ import com.pypocket.ide.data.IdeDestination
 import com.pypocket.ide.data.IdeSettings
 import com.pypocket.ide.data.OpenTab
 import com.pypocket.ide.data.SettingsRepository
+import com.pypocket.ide.editor.AnsiParser
 import com.pypocket.ide.editor.AutocompleteSuggestion
 import com.pypocket.ide.editor.IndentationHelper
 import com.pypocket.ide.editor.PythonAutocomplete
@@ -103,6 +104,7 @@ class IdeViewModel(
     private var completionJob: Job? = null
     private var runJob: Job? = null
     private val outputBuffer = StringBuilder()
+    private var pendingAnsiTail = ""
 
     init {
         viewModelScope.launch {
@@ -627,6 +629,7 @@ class IdeViewModel(
         }
         saveAllDirtyTabs()
         outputBuffer.clear()
+        pendingAnsiTail = ""
 
         _uiState.update {
             it.copy(
@@ -706,6 +709,7 @@ class IdeViewModel(
 
     fun clearConsole() {
         outputBuffer.clear()
+        pendingAnsiTail = ""
         _uiState.update { it.copy(consoleOutput = emptyList()) }
     }
 
@@ -741,6 +745,7 @@ class IdeViewModel(
 
     fun resetRepl() {
         viewModelScope.launch {
+            pendingAnsiTail = ""
             pythonEngine.replReset()
             _uiState.update {
                 it.copy(
@@ -928,11 +933,15 @@ class IdeViewModel(
         chunk: String,
         kind: ConsoleEntryKind
     ): List<ConsoleEntry> {
+        val combined = pendingAnsiTail + chunk
+        val (clean, tail) = AnsiParser.splitIncompleteTail(combined)
+        pendingAnsiTail = tail
+        if (clean.isEmpty()) return entries
         val last = entries.lastOrNull()
         val updated = if (last != null && last.kind == kind && last.text.length < 4000) {
-            entries.dropLast(1) + last.copy(text = last.text + chunk)
+            entries.dropLast(1) + last.copy(text = last.text + clean)
         } else {
-            entries + ConsoleEntry(chunk, kind)
+            entries + ConsoleEntry(clean, kind)
         }
         return if (updated.size > 500) updated.takeLast(500) else updated
     }

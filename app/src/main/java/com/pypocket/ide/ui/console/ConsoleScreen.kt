@@ -56,17 +56,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pypocket.ide.data.ConsoleEntry
 import com.pypocket.ide.data.ConsoleEntryKind
 import com.pypocket.ide.data.ConsoleMode
+import com.pypocket.ide.editor.AnsiParser
+import com.pypocket.ide.editor.AnsiStyle
 import com.pypocket.ide.editor.TracebackParser
 import com.pypocket.ide.ui.IdeUiState
+import com.pypocket.ide.ui.theme.IdePalette
 import com.pypocket.ide.ui.theme.LocalIdePalette
 
 @Composable
@@ -157,7 +166,7 @@ fun ConsoleScreen(
                     IconButton(
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val text = state.consoleOutput.joinToString("") { it.text }
+                            val text = AnsiParser.stripAnsi(state.consoleOutput.joinToString("") { it.text })
                             cm.setPrimaryClip(ClipData.newPlainText("PyPocket Console", text))
                         },
                         modifier = Modifier.size(36.dp)
@@ -443,12 +452,72 @@ private fun ConsoleLineView(entry: ConsoleEntry, fontSizeSp: Int) {
         ConsoleEntryKind.INPUT_ECHO -> palette.warning
         ConsoleEntryKind.REPL_CMD -> palette.accent
     }
+    val trimmed = entry.text.trimEnd('\n')
+    val annotated = remember(trimmed, color, palette) {
+        buildAnsiString(trimmed, color, palette)
+    }
     Text(
-        text = entry.text.trimEnd('\n'),
+        text = annotated,
         color = color,
         fontFamily = FontFamily.Monospace,
         fontSize = fontSizeSp.sp,
         lineHeight = (fontSizeSp * 1.42f).sp,
         fontWeight = if (entry.kind == ConsoleEntryKind.REPL_CMD) FontWeight.SemiBold else FontWeight.Normal
     )
+}
+
+private fun buildAnsiString(text: String, baseColor: Color, palette: IdePalette): AnnotatedString {
+    val spans = AnsiParser.parse(text).spans
+    if (spans.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        spans.forEach { span ->
+            val style = span.style
+            withAnsiStyle(style, baseColor, palette) {
+                append(span.text)
+            }
+        }
+    }
+}
+
+private inline fun androidx.compose.ui.text.AnnotatedString.Builder.withAnsiStyle(
+    style: AnsiStyle,
+    baseColor: Color,
+    palette: IdePalette,
+    block: () -> Unit
+) {
+    val hasFormatting = style.foreground != null || style.background != null || style.bold ||
+        style.dim || style.italic || style.underline || style.strikethrough || style.inverse
+    if (!hasFormatting) {
+        block()
+        return
+    }
+    var fg = when {
+        style.foreground == null -> baseColor
+        style.foreground == Color.Black && palette.isDark -> palette.textPrimary
+        else -> style.foreground
+    }
+    var bg = style.background
+    if (style.inverse) {
+        val inverseBg = bg ?: palette.bg
+        bg = fg
+        fg = inverseBg
+    }
+    if (style.dim) {
+        fg = fg.copy(alpha = 0.65f)
+    }
+    val decorations = buildList {
+        if (style.underline) add(TextDecoration.Underline)
+        if (style.strikethrough) add(TextDecoration.LineThrough)
+    }
+    withStyle(
+        SpanStyle(
+            color = fg,
+            background = bg ?: Color.Unspecified,
+            fontWeight = if (style.bold) FontWeight.Bold else null,
+            fontStyle = if (style.italic) FontStyle.Italic else null,
+            textDecoration = if (decorations.isEmpty()) null else TextDecoration.combine(decorations)
+        )
+    ) {
+        block()
+    }
 }

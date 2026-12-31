@@ -1,6 +1,8 @@
 package com.pypocket.ide
 
+import androidx.compose.ui.graphics.Color
 import com.pypocket.ide.data.ZipUtils
+import com.pypocket.ide.editor.AnsiParser
 import com.pypocket.ide.editor.IndentationHelper
 import com.pypocket.ide.editor.PythonAutocomplete
 import com.pypocket.ide.editor.PythonSyntaxHighlighter
@@ -269,6 +271,37 @@ class IdeCoreUnitTest {
             assertEquals(id, p.id)
             assertEquals(id.isDark, p.isDark)
         }
+    }
+
+    @Test
+    fun ansiParserHandlesColorsStylesAndNonSgrSequences() {
+        val raw = "\u001B[31mred\u001B[0m plain \u001B[1;4;44mstyled\u001B[0m \u001B[2J\u001B]0;title\u0007end"
+        val spans = AnsiParser.parse(raw).spans
+        assertEquals("red", spans[0].text)
+        assertEquals(Color(0xFFCD3131), spans[0].style.foreground)
+        assertEquals(" plain ", spans[1].text)
+        assertNull(spans[1].style.foreground)
+        assertEquals("styled", spans[2].text)
+        assertTrue(spans[2].style.bold)
+        assertTrue(spans[2].style.underline)
+        assertEquals(Color(0xFF2472C8), spans[2].style.background)
+        assertEquals(" end", spans.last().text)
+        assertEquals("red plain styled  end", AnsiParser.stripAnsi(raw))
+    }
+
+    @Test
+    fun ansiParserSupports256AndTrueColor() {
+        val spans = AnsiParser.parse("\u001B[38;5;196mA\u001B[38;2;10;20;30mB\u001B[48;5;232mC").spans
+        assertEquals(Color(255, 0, 0), spans[0].style.foreground)
+        assertEquals(Color(10, 20, 30), spans[1].style.foreground)
+        assertEquals(Color(8, 8, 8), spans[2].style.background)
+    }
+
+    @Test
+    fun ansiParserKeepsIncompleteTailForNextChunk() {
+        val (clean, tail) = AnsiParser.splitIncompleteTail("\u001B[31mred\u001B[3")
+        assertEquals("\u001B[31mred", clean)
+        assertEquals("\u001B[3", tail)
     }
 
     @Test
