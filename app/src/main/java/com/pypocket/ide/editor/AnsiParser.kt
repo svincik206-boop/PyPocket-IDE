@@ -31,7 +31,9 @@ object AnsiParser {
 
     data class Result(
         val spans: List<AnsiSpan>,
-        val incompleteTail: String
+        val incompleteTail: String,
+        /** Raw offset right after the last complete screen-clear sequence, or -1 if none. */
+        val screenClearEnd: Int = -1
     )
 
     // Standard 16 ANSI colors (xterm palette).
@@ -45,6 +47,7 @@ object AnsiParser {
         val plain = StringBuilder()
         var style = baseStyle
         var incompleteTail = ""
+        var screenClearEnd = -1
         val n = text.length
 
         fun flush() {
@@ -79,6 +82,8 @@ object AnsiParser {
                     if (finalChar == 'm') {
                         flush()
                         style = applySgr(params, style)
+                    } else if (finalChar == 'J' && isScreenClear(params)) {
+                        screenClearEnd = j + 1
                     }
                     i = j + 1
                 }
@@ -109,7 +114,13 @@ object AnsiParser {
             }
         }
         flush()
-        return Result(spans, incompleteTail)
+        return Result(spans, incompleteTail, screenClearEnd)
+    }
+
+    /** ESC[2J erases the whole display; ESC[3J also erases the scrollback. */
+    private fun isScreenClear(params: String): Boolean {
+        val code = params.substringBefore(';').trim().toIntOrNull() ?: 0
+        return code == 2 || code == 3
     }
 
     /** Returns the text with every ANSI escape sequence removed. */
