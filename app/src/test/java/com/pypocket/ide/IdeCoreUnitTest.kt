@@ -286,7 +286,7 @@ class IdeCoreUnitTest {
         assertTrue(spans[2].style.underline)
         assertEquals(Color(0xFF2472C8), spans[2].style.background)
         assertEquals(" end", spans.last().text)
-        assertEquals("red plain styled  end", AnsiParser.stripAnsi(raw))
+        assertEquals("red plain styled end", AnsiParser.stripAnsi(raw))
     }
 
     @Test

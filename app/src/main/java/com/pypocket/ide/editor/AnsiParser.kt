@@ -35,9 +35,9 @@ object AnsiParser {
     )
 
     // Standard 16 ANSI colors (xterm palette).
-    private val BASE_COLORS = intArrayOf(
-        0x000000, 0xCD3131, 0x0DBC79, 0xE5E510, 0x2472C8, 0xBC3FBC, 0x11A8CD, 0xE5E5E5,
-        0x666666, 0xF14C4C, 0x23D18B, 0xF5F543, 0x3B8EEA, 0xD670D6, 0x29B8DB, 0xFFFFFF
+    private val BASE_COLORS = longArrayOf(
+        0xFF000000, 0xFFCD3131, 0xFF0DBC79, 0xFFE5E510, 0xFF2472C8, 0xFFBC3FBC, 0xFF11A8CD, 0xFFE5E5E5,
+        0xFF666666, 0xFFF14C4C, 0xFF23D18B, 0xFFF5F543, 0xFF3B8EEA, 0xFFD670D6, 0xFF29B8DB, 0xFFFFFFFF
     )
 
     fun parse(text: String, baseStyle: AnsiStyle = AnsiStyle()): Result {
